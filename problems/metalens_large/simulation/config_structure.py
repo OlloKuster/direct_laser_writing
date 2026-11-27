@@ -13,7 +13,7 @@ class ConfigSim:
     eps = (1., 1.53*2)
     kappa = (1e-5, 1)
 
-
+    z_focus = 4000
     lens_size = 100
     lens_height = 5
 

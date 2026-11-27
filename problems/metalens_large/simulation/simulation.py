@@ -111,5 +111,7 @@ if __name__ == "__main__":
     plt.show()
 
     from tidy3d import web
-    web.estimate_cost(sim.task_id)
+    job = web.Job(simulation=sim, task_name="test")
+    print(web.estimate_cost(job.task_id))
+
 
