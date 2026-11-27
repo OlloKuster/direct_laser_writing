@@ -38,7 +38,7 @@ def phase_overlap(sim_data):
     x, y = Ex.x.values, Ex.y.values
     aperture = (np.abs(x)[:, None] <= ConfigSim.lens_size) & (np.abs(y[None, :]) <= ConfigSim.lens_size)
     weights = np.gradient(x)[:, None] * np.gradient(y)[None, :] * aperture
-    return anp.sum(Ex.values * np.exp(-1j * ideal_phase(x, y) * weights)), Ex.values, weights
+    return anp.sum(Ex.values * np.exp(-1j * ideal_phase(x, y)) * weights), Ex.values, weights
 
 def reference_overlap():
     sim_data = web.run(make_sim_tidy(np.zeros(ConfigSim.rho_shape)), task_name="reference", folder_name="metalens_large", verbose=False)
@@ -48,7 +48,7 @@ def reference_overlap():
 def focus_variants_ag(rho_variants):
     sims = {f"variant_{i}": make_sim_tidy(rho_variants[i]) for i in range(len(rho_variants))}
     batch = web.run_async(sims, folder_name="metalens_large", verbose=False)
-    return anp.stack([anp.abs(phase_overlap(batch[name][0])**2 for name in sims)])
+    return anp.stack([anp.abs(phase_overlap(batch[name][0]))**2 for name in sims])
 
 @jax.custom_vjp
 def focus_variants(rho_variants):

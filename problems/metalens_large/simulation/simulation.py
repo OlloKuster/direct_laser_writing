@@ -20,7 +20,7 @@ def make_sim_tidy(rho):
     )
 
     lens_mesh = td.MeshOverrideStructure(
-        geometry=td.Box(center=(0, 0, ConfigSim.lens_height),
+        geometry=td.Box(center=(0, 0, ConfigSim.lens_height / 2),
                         size=(2*ConfigSim.lens_size, 2*ConfigSim.lens_size, ConfigSim.lens_height)),
         dl=(ConfigSim.dl,) * 3,
         enforce=True,
@@ -38,6 +38,7 @@ def make_sim_tidy(rho):
         center=(0, 0, ConfigSim.z_prop_monitor),
         size=(td.inf, td.inf, 0),
         freqs=[ConfigSim.freq0],
+        fields=["Ex"],
         name="prop_field_monitor"
     )
 
