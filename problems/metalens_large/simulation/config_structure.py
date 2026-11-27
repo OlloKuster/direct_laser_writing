@@ -12,6 +12,7 @@ class ConfigSim:
 
     eps = (1., 1.53**2)
     kappa = (1e-5, 1)
+    resize_factor = 3  # Block size of the averaging before the heat simulation, the FEM-mesh is too big otherwise
 
     z_focus = 4000
     lens_size = 100

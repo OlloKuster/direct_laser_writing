@@ -73,12 +73,14 @@ def heat_simulation(rho_p):
     :param rho_p: Printed density including the side buffer [0, 1], one variant of printed.
     :return: (Heat of the material, Heat of the void, thermal conductivity of the material).
     """
+    # Block average over resize_factor^3 voxels, cropped to a multiple of it (differentiable)
+    f = ConfigSim.resize_factor
+    n = [s // f for s in rho_p.shape]
+    rho_p = rho_p[:n[0] * f, :n[1] * f, :n[2] * f].reshape(n[0], f, n[1], f, n[2], f).mean(axis=(1, 3, 5))
 
-    rho_n = rho[:, rho.shape[1] // 2:, rho.shape[2] // 2:]
-
-    heat_sinks_matter = jnp.zeros((rho_n.shape[0] + 1,
-                                   rho_n.shape[1] + 1,
-                                   rho_n.shape[2] + 1), dtype='?')
+    heat_sinks_matter = jnp.zeros((rho_p.shape[0] + 1,
+                                   rho_p.shape[1] + 1,
+                                   rho_p.shape[2] + 1), dtype='?')
 
     heat_sinks_matter = heat_sinks_matter.at[..., 0].set(True)
     kappa_r_matter = f2param(rho_p, ConfigSim.kappa)
@@ -86,10 +88,9 @@ def heat_simulation(rho_p):
     src_matter = jnp.pad(rho_p, [(0, 1), (0, 1), (0, 1)], mode='constant', constant_values=0)
     T_matter = fem_matter.temperature(kappa_r_matter, src_matter)
 
+    # Index 0 in x and y are the mirror planes at the lens centre, so no sinks there
     heat_sinks_void = jnp.zeros_like(heat_sinks_matter)
-    heat_sinks_void = heat_sinks_void.at[0].set(True)
     heat_sinks_void = heat_sinks_void.at[-1].set(True)
-    heat_sinks_void = heat_sinks_void.at[:, 0].set(True)
     heat_sinks_void = heat_sinks_void.at[:, -1].set(True)
     heat_sinks_void = heat_sinks_void.at[..., -1].set(True)
     kappa_r_void = f2param(1 - rho_p, ConfigSim.kappa)
