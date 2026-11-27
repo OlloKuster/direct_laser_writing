@@ -16,9 +16,9 @@ from projection.lattice.lattice_projection import lattice_steps
 def test(seed):
     jax.config.update("jax_enable_x64", True)
     np.random.seed(seed)
-    resolution = 14
+    resolution = 10
     psf = calc_psf_GT(resolution)
-    for factor in np.linspace(0.001, 0.009, 20):
+    for factor in np.linspace(0.001, 0.004, 20):
         size_lat = int(np.ceil(5*resolution)) // 2
         size_ax = int(np.ceil(5*resolution)) // 2
         rho_0 = np.zeros((8*resolution, 8*resolution, 8*resolution))

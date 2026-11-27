@@ -9,5 +9,5 @@ if __name__ == "__main__":
     resolution = 10  # 1 / ConfigSim.dl, hatching (0.2 um) and slicing (0.3 um) are whole voxels
     betas = [8, 16, np.inf]
 
-    loss_hist, em_loss_hist = main(resolution, betas, setting, [], [], opt="nlopt", max_evals=15, eval=False,
+    loss_hist, em_loss_hist = main(resolution, betas, setting, [], [], opt="nlopt", max_evals=15, eval=True,
                                    run_id=0)
