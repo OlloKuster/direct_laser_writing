@@ -40,23 +40,34 @@ def phase_overlap(sim_data):
     weights = np.gradient(x)[:, None] * np.gradient(y)[None, :] * aperture
     return anp.sum(Ex.values * np.exp(-1j * ideal_phase(x, y)) * weights), Ex.values, weights
 
+def delete_tasks():
+    """
+    Deletes all tasks (forward and adjoint) of ConfigSim.folder_name on the tidy3d server. Only call it once the
+    results are downloaded and the gradient is computed.
+    """
+    for task in web.get_tasks(folder=ConfigSim.folder_name):
+        web.delete(task["task_id"])
+
 def reference_overlap():
-    sim_data = web.run(make_sim_tidy(np.zeros(ConfigSim.rho_shape)), task_name="reference", folder_name="metalens_large", verbose=False)
+    sim_data = web.run(make_sim_tidy(np.zeros(ConfigSim.rho_shape)), task_name="reference", folder_name=ConfigSim.folder_name, verbose=False)
     _, Ex, weights = phase_overlap(sim_data)
     return np.sum(np.abs(Ex) * weights)**2
 
 def focus_variants_ag(rho_variants):
     sims = {f"variant_{i}": make_sim_tidy(rho_variants[i]) for i in range(len(rho_variants))}
-    batch = web.run_async(sims, folder_name="metalens_large", verbose=False)
+    batch = web.run_async(sims, folder_name=ConfigSim.folder_name, verbose=False)
     return anp.stack([anp.abs(phase_overlap(batch[name][0]))**2 for name in sims])
 
 @jax.custom_vjp
 def focus_variants(rho_variants):
-    return jnp.asarray(focus_variants_ag(np.asarray(rho_variants)))
+    intensities = jnp.asarray(focus_variants_ag(np.asarray(rho_variants)))
+    delete_tasks()
+    return intensities
 
 def focus_variants_fwd(rho_variants):
     vjp, intensities = autograd.make_vjp(focus_variants_ag)(np.asarray(rho_variants))
     grads = vjp(np.ones(len(intensities)))
+    delete_tasks()  # Iteration done: the forward and the adjoint results are downloaded
     return jnp.asarray(intensities), jnp.asarray(grads)
 
 def focus_variants_bwd(grads, g):
