@@ -1,4 +1,7 @@
+import atexit
 import os
+import shutil
+import tempfile
 
 import autograd
 import matplotlib.pyplot as plt
@@ -46,13 +49,21 @@ def phase_overlap(sim_data):
     weights = np.gradient(x)[:, None] * np.gradient(y)[None, :] * aperture
     return anp.sum(Ex.values * np.exp(-1j * ideal_phase(x, y)) * weights), Ex.values, weights
 
+# tidy3d always downloads the results to a file before loading them. They go to a temporary folder instead of the
+# working directory, which is emptied after every iteration and removed when the program ends.
+TMP_DIR = tempfile.mkdtemp(prefix="tidy3d_")
+atexit.register(shutil.rmtree, TMP_DIR, ignore_errors=True)
+
+
 def delete_tasks():
     """
-    Deletes all tasks (forward and adjoint) of ConfigSim.folder_name on the tidy3d server. Only call it once the
-    results are downloaded and the gradient is computed.
+    Deletes all tasks (forward and adjoint) of ConfigSim.folder_name on the tidy3d server and the downloaded files in
+    TMP_DIR. Only call it once the results are loaded and the gradient is computed.
     """
     for task in web.get_tasks(folder=ConfigSim.folder_name):
         web.delete(task["task_id"])
+    shutil.rmtree(TMP_DIR, ignore_errors=True)
+    os.makedirs(TMP_DIR, exist_ok=True)
 
 
 I_REF = None  # Set by reference_overlap, normalizes the focal plane plots
@@ -60,7 +71,7 @@ I_REF = None  # Set by reference_overlap, normalizes the focal plane plots
 
 def reference_overlap():
     global I_REF
-    sim_data = web.run(make_sim_tidy(np.zeros(ConfigSim.rho_shape)), path=f"{ConfigG.PATH}/current_run.h5", task_name="reference", folder_name=ConfigSim.folder_name, verbose=False)
+    sim_data = web.run(make_sim_tidy(np.zeros(ConfigSim.rho_shape)), path=os.path.join(TMP_DIR, "reference.hdf5"), task_name="reference", folder_name=ConfigSim.folder_name, verbose=False)
     _, Ex, weights = phase_overlap(sim_data)
     I_REF = np.sum(np.abs(Ex) * weights)**2
     return I_REF
@@ -109,7 +120,7 @@ def plot_focal_plane(sim_data):
 
 def focus_variants_ag(rho_variants):
     sims = {f"variant_{i}": make_sim_tidy(rho_variants[i]) for i in range(len(rho_variants))}
-    batch = web.run_async(sims, folder_name=ConfigSim.folder_name, verbose=False)
+    batch = web.run_async(sims, folder_name=ConfigSim.folder_name, path_dir=TMP_DIR, verbose=False)
     plot_focal_plane(batch[f"variant_{len(sims) // 2}"])  # Nominal variant, no extra simulation
     return anp.stack([anp.abs(phase_overlap(batch[name])[0])**2 for name in sims])
 
