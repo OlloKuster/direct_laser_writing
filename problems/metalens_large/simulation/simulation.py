@@ -1,3 +1,5 @@
+from functools import lru_cache
+
 import jax.numpy as jnp
 import tidy3d as td
 from tidy3d.plugins.autograd import rescale
@@ -67,6 +69,27 @@ def make_sim_tidy(rho):
     return sim
 
 
+@lru_cache(maxsize=None)
+def heat_fems(shape):
+    """
+    FEM-models of the material and the void for a (downscaled) design shape. They are built only once, since their
+    assembly indices take several GB for the large lens and can be shared by all variants and iterations.
+    :param shape: Shape of the downscaled printed density.
+    :return: (FEM of the material, FEM of the void).
+    """
+    # Material sinks at the substrate
+    heat_sinks_matter = jnp.zeros(tuple(s + 1 for s in shape), dtype='?')
+    heat_sinks_matter = heat_sinks_matter.at[..., 0].set(True)
+
+    # Index 0 in x and y are the mirror planes at the lens centre, so no sinks there
+    heat_sinks_void = jnp.zeros_like(heat_sinks_matter)
+    heat_sinks_void = heat_sinks_void.at[-1].set(True)
+    heat_sinks_void = heat_sinks_void.at[:, -1].set(True)
+    heat_sinks_void = heat_sinks_void.at[..., -1].set(True)
+
+    return FEA3D_T(heat_sinks_matter), FEA3D_T(heat_sinks_void)
+
+
 def heat_simulation(rho_p):
     """
     Heat simulation given a printed density. Material/void is seen as heat_eval sources. The heat_eval sinks are the
@@ -79,23 +102,13 @@ def heat_simulation(rho_p):
     n = [s // f for s in rho_p.shape]
     rho_p = rho_p[:n[0] * f, :n[1] * f, :n[2] * f].reshape(n[0], f, n[1], f, n[2], f).mean(axis=(1, 3, 5))
 
-    heat_sinks_matter = jnp.zeros((rho_p.shape[0] + 1,
-                                   rho_p.shape[1] + 1,
-                                   rho_p.shape[2] + 1), dtype='?')
+    fem_matter, fem_void = heat_fems(rho_p.shape)
 
-    heat_sinks_matter = heat_sinks_matter.at[..., 0].set(True)
     kappa_r_matter = f2param(rho_p, ConfigSim.kappa)
-    fem_matter = FEA3D_T(heat_sinks_matter)
     src_matter = jnp.pad(rho_p, [(0, 1), (0, 1), (0, 1)], mode='constant', constant_values=0)
     T_matter = fem_matter.temperature(kappa_r_matter, src_matter)
 
-    # Index 0 in x and y are the mirror planes at the lens centre, so no sinks there
-    heat_sinks_void = jnp.zeros_like(heat_sinks_matter)
-    heat_sinks_void = heat_sinks_void.at[-1].set(True)
-    heat_sinks_void = heat_sinks_void.at[:, -1].set(True)
-    heat_sinks_void = heat_sinks_void.at[..., -1].set(True)
     kappa_r_void = f2param(1 - rho_p, ConfigSim.kappa)
-    fem_void = FEA3D_T(heat_sinks_void)
     src_void = jnp.pad(1 - rho_p, [(0, 1), (0, 1), (0, 1)], mode='constant', constant_values=0)
     T_void = fem_void.temperature(kappa_r_void, src_void)
 

@@ -64,7 +64,8 @@ def run(resolution, betas, setting: dict, loss_hist, em_loss_hist, opt, max_eval
     # Main optimization loop
     for beta in betas:
         print(f"beta: {beta}")
-        init_projection, projection = projections(beta)
+        # Recomputed in the backward pass instead of storing all intermediates, saves >10 GB VRAM for the large lens
+        init_projection, projection = map(jax.checkpoint, projections(beta))
         objective = objective_loader(setting["objectives"], init_projection, filter, projection, I_ref,
                                      init_val_mat, init_val_void)
         plotter_written = lambda x, *args: plotter_eval(init_projection(x), *args)  # Plots the written structure
