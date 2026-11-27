@@ -1,0 +1,31 @@
+from dataclasses import dataclass
+
+from tidy3d import C_0
+
+
+@dataclass
+class ConfigSim:
+    wavelength = 1.55
+    freq0 = C_0 / wavelength
+    fwidth = freq0 / 10
+    run_time = 10 / fwidth
+
+    eps = (1., 1.53*2)
+    kappa = (1e-5, 1)
+
+
+    lens_size = 100
+    lens_height = 5
+
+    dl = 0.1
+    min_steps_per_wl = 10
+
+    margin_side = 1.5
+    thickness_substrate = 1
+    space_top = 1.5
+    z_source = -thickness_substrate / 2
+    z_prop_monitor = lens_height + 1
+
+    lx = ly = 2 * (lens_size + margin_side)
+    lz = thickness_substrate + lens_height + space_top
+    center_z = (lens_height + space_top - thickness_substrate) / 2
