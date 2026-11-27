@@ -11,7 +11,7 @@ from plotter._plot_loader import plot_loader
 from problems.metalens.simulation.simulation import printed
 from problems.metalens_large.simulation._objective_loader import objective_loader
 from problems.metalens_large.simulation.config_structure import ConfigSim
-from problems.metalens_large.simulation.objective import reference_overlap, delete_tasks, TMP_DIR
+from problems.metalens_large.simulation.objective import reference_overlap, delete_tasks, clear_tmp, TMP_DIR
 from problems.metalens_large.simulation.simulation import heat_simulation, make_sim_tidy
 from projection._projection_loader import projection_loader
 
@@ -82,6 +82,7 @@ def run(resolution, betas, setting: dict, loss_hist, em_loss_hist, opt, max_eval
                            task_name=f"final_{run_id}_{beta}", folder_name=ConfigSim.folder_name,
                            path=f"{TMP_DIR}/final.hdf5", verbose=False)
         plotter_final(sim_data, I_ref, loss_hist=loss_hist, em_loss_hist=em_loss_hist, beta=beta, run_id=run_id)
+        clear_tmp()
         with h5py.File(f"{ConfigG.PATH}data_{run_id}_{beta}.h5", "w") as f:
             grp = f.create_group("lens_large")
             data = {"rho_design": rho_0, "rho_written": rho_written, "rho_printed": rho_printed[len(rho_printed) // 2],

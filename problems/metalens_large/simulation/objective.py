@@ -1,4 +1,5 @@
 import atexit
+import contextlib
 import os
 import shutil
 import tempfile
@@ -49,10 +50,16 @@ def phase_overlap(sim_data):
     weights = np.gradient(x)[:, None] * np.gradient(y)[None, :] * aperture
     return anp.sum(Ex.values * np.exp(-1j * ideal_phase(x, y)) * weights), Ex.values, weights
 
-# tidy3d always downloads the results to a file before loading them. They go to a temporary folder instead of the
-# working directory, which is emptied after every iteration and removed when the program ends.
-TMP_DIR = tempfile.mkdtemp(prefix="tidy3d_")
+# tidy3d can only load results from a file. They go to a temporary folder in RAM (/dev/shm, never on the disk), which is
+# emptied as soon as the data is loaded and removed when the program ends.
+TMP_DIR = tempfile.mkdtemp(prefix="tidy3d_", dir="/dev/shm" if os.path.isdir("/dev/shm") else None)
 atexit.register(shutil.rmtree, TMP_DIR, ignore_errors=True)
+
+
+def clear_tmp():
+    """Deletes all files tidy3d downloaded, only call it once the simulation data is loaded."""
+    shutil.rmtree(TMP_DIR, ignore_errors=True)
+    os.makedirs(TMP_DIR, exist_ok=True)
 
 
 def delete_tasks():
@@ -62,8 +69,7 @@ def delete_tasks():
     """
     for task in web.get_tasks(folder=ConfigSim.folder_name):
         web.delete(task["task_id"])
-    shutil.rmtree(TMP_DIR, ignore_errors=True)
-    os.makedirs(TMP_DIR, exist_ok=True)
+    clear_tmp()
 
 
 I_REF = None  # Set by reference_overlap, normalizes the focal plane plots
@@ -74,6 +80,7 @@ def reference_overlap():
     sim_data = web.run(make_sim_tidy(np.zeros(ConfigSim.rho_shape)), path=os.path.join(TMP_DIR, "reference.hdf5"), task_name="reference", folder_name=ConfigSim.folder_name, verbose=False)
     _, Ex, weights = phase_overlap(sim_data)
     I_REF = np.sum(np.abs(Ex) * weights)**2
+    clear_tmp()
     return I_REF
 
 
@@ -126,11 +133,16 @@ def focus_variants_ag(rho_variants):
 
 @jax.custom_vjp
 def focus_variants(rho_variants):
-    return jnp.asarray(focus_variants_ag(np.asarray(rho_variants)))
+    with contextlib.chdir(TMP_DIR):  # Files tidy3d writes into the working directory end up in TMP_DIR
+        intensities = jnp.asarray(focus_variants_ag(np.asarray(rho_variants)))
+    clear_tmp()
+    return intensities
 
 def focus_variants_fwd(rho_variants):
-    vjp, intensities = autograd.make_vjp(focus_variants_ag)(np.asarray(rho_variants))
-    grads = vjp(np.ones(len(intensities)))
+    with contextlib.chdir(TMP_DIR):  # Forward and adjoint runs, see above
+        vjp, intensities = autograd.make_vjp(focus_variants_ag)(np.asarray(rho_variants))
+        grads = vjp(np.ones(len(intensities)))
+    clear_tmp()  # Everything is loaded, the files are not needed anymore
     return jnp.asarray(intensities), jnp.asarray(grads)
 
 def focus_variants_bwd(grads, g):
