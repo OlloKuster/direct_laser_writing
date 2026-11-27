@@ -67,12 +67,12 @@ focus_variants.defvjp(focus_variants_fwd, focus_variants_bwd)
 
 
 
-def objective_em_heat_f(init_projection, filter, projection, currents, resolution, init_values):
+def objective_em_heat_f(init_projection, filter, projection, I_ref, init_values):
     init_values = jnp.asarray(init_values)
 
     def objective(rho):
         rho_p = printed(rho, init_projection, filter, projection)
-        eta = focus_variants(rho, init_projection, filter, projection)
+        eta = focus_variants(rho, init_projection, filter, projection) / I_ref
         heat = jnp.stack([jnp.stack(heat_simulation(r)[:2]) for r in rho_p])
         n_heat = (heat - init_values) / init_values
         foms = eta * (1 - jnp.linalg.norm(relu(n_heat), axis=1))
