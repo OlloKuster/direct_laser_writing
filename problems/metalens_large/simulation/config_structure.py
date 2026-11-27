@@ -18,8 +18,15 @@ class ConfigSim:
     lens_size = 100
     lens_height = 5
 
+
+    buffer_side = 1
+    buffer_top = 1
+
     dl = 0.1
     min_steps_per_wl = 10
+
+
+    rho_shape = (round(lens_size / dl), round(lens_size / dl), round(lens_height / dl))
 
     margin_side = 1.5
     thickness_substrate = 1
