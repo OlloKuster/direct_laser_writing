@@ -10,7 +10,7 @@ class ConfigSim:
     fwidth = freq0 / 10
     run_time = 10 / fwidth
 
-    eps = (1., 1.53*2)
+    eps = (1., 1.53**2)
     kappa = (1e-5, 1)
 
     z_focus = 4000
