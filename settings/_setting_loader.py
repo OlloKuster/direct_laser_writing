@@ -155,6 +155,29 @@ def setting_loader(system: str, setup: str):
         else:
             raise Exception("Setup not found")
 
+    if system == "metalens_large":
+        if setup == "dlw_robust":
+            setting_dict = {
+                "run": Dispenser.LENS_LARGE,
+                "objectives": "robust_em_heat",
+                "filters": "dose_conv_robust",  # Writing model: dose of the eroded, normal and dilated laser power.
+                "filter_factor": 1,
+                "lp_deviation": 0.1,
+                "plotter_eval": "eval_robust",
+                "plotter_final": "final_large",
+                "projection": "ssp_jax",
+                "projection_values": ConfigPrint.rho_th_GT,  # Threshold value used in projection.
+                "init_projection": "lattice_ssp_jax",  # Writing pattern on the hatching/slicing lattice.
+                "init_projection_values": 0.5,
+
+                "target_material": 0.2,
+                "target_void": -0.1,
+            }
+            return setting_dict
+
+        else:
+            raise Exception("Setup not found")
+
     if system == "power_splitter":
         if setup == "dlw_regular":
             setting_dict = {
