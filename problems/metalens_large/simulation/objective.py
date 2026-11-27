@@ -115,14 +115,11 @@ def focus_variants_ag(rho_variants):
 
 @jax.custom_vjp
 def focus_variants(rho_variants):
-    intensities = jnp.asarray(focus_variants_ag(np.asarray(rho_variants)))
-    delete_tasks()
-    return intensities
+    return jnp.asarray(focus_variants_ag(np.asarray(rho_variants)))
 
 def focus_variants_fwd(rho_variants):
     vjp, intensities = autograd.make_vjp(focus_variants_ag)(np.asarray(rho_variants))
     grads = vjp(np.ones(len(intensities)))
-    delete_tasks()  # Iteration done: the forward and the adjoint results are downloaded
     return jnp.asarray(intensities), jnp.asarray(grads)
 
 def focus_variants_bwd(grads, g):

@@ -70,7 +70,8 @@ def run(resolution, betas, setting: dict, loss_hist, em_loss_hist, opt, max_eval
         plotter_written = lambda x, *args: plotter_eval(init_projection(x), *args)  # Plots the written structure
 
         rho_0, loss, em_loss, grads = optimizer_nlopt(rho_0, objective, mask, filter, projection, init_projection,
-                                                      plotter_written, max_evals, eval=eval)
+                                                      plotter_written, max_evals, eval=eval,
+                                                      after_iteration=delete_tasks)  # Tasks are deleted on the server
         loss_hist += loss
         em_loss_hist += em_loss
 
@@ -79,7 +80,6 @@ def run(resolution, betas, setting: dict, loss_hist, em_loss_hist, opt, max_eval
         rho_printed = printed(rho_written, lambda x: x, filter, projection)
         sim_data = web.run(make_sim_tidy(np.asarray(rho_printed[len(rho_printed) // 2])),
                            task_name=f"final_{run_id}_{beta}", folder_name=ConfigSim.folder_name, verbose=False)
-        delete_tasks()
         plotter_final(sim_data, I_ref, loss_hist=loss_hist, em_loss_hist=em_loss_hist, beta=beta, run_id=run_id)
         with h5py.File(f"{ConfigG.PATH}data_{run_id}_{beta}.h5", "w") as f:
             grp = f.create_group("lens_large")

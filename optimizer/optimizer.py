@@ -6,7 +6,8 @@ import time
 from optimizer import config
 
 
-def optimizer_nlopt(rho, objective, mask, filter, projection, init_projection, plotter, max_evals, eval=False):
+def optimizer_nlopt(rho, objective, mask, filter, projection, init_projection, plotter, max_evals, eval=False,
+                    after_iteration=None):
     """
     NLOpt based optimizer for non-linear, gradient based optimization.
     The density is first put through init_projection to give a "precomensated" density. Then it is put
@@ -21,6 +22,7 @@ def optimizer_nlopt(rho, objective, mask, filter, projection, init_projection, p
     :param plotter: Plotting functions used.
     :param mode: Mode of the gradient evaulation, e.g. if a torch wrapper is required.
     :param eval: If intermediate plots will be plotted.
+    :param after_iteration: Optional function without arguments, called once every iteration has concluded.
     :return: (rho_opt, loss_hist, em_hist, grad_hist) Tuple of the optimized density, history of the loss and the
              pure electromagnetic loss and history of the gradients.
     """
@@ -49,6 +51,8 @@ def optimizer_nlopt(rho, objective, mask, filter, projection, init_projection, p
         print(f"time: {end - start}")
         if eval:
             plotter(x, projection(filter(init_projection(x))), value_em_sim[1][1], projection, config.cur_it)
+        if after_iteration is not None:
+            after_iteration()
         return value
 
     f = f_jax
