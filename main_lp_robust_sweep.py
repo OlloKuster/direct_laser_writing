@@ -30,7 +30,7 @@ def main(resolution, betas, setting, loss_hist, em_loss_hist, opt, max_evals, lo
 
 if __name__ == "__main__":
     setting = setting_loader("metalens", "dlw_robust")
-    eval = False
+    eval = True
     device_id = 0
     resolution = 14
     loss_hist = []
@@ -43,7 +43,7 @@ if __name__ == "__main__":
         loss_hist = []
         em_loss_hist = []
         setting["lp_deviation"] = lp
-        loss_hist, em_loss_hist = main(resolution, betas, setting, loss_hist, em_loss_hist, max_evals=20,
-                                       opt="nlopt", eval=eval, full_bin=False, run_id=run_id,
+        loss_hist, em_loss_hist = main(resolution, betas, setting, loss_hist, em_loss_hist, max_evals=15,
+                                       opt="nlopt", eval=eval, run_id=run_id,
                                        )
         run_id = run_id + 1

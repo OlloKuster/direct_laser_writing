@@ -39,10 +39,8 @@ if __name__ == "__main__":
     betas = [8, 16, np.inf]
     run_id = 0
 
-    target_material = [-0.2, -0.4, -0.6]
-    target_void = [-0.2, -0.4, -0.6]
-    # target_material = [0.0, 0.2, 0.4, 0.6]
-    # target_void = [0.0, 0.2, 0.4, 0.6]
+    target_material = [-0.2, -0.1, 0.0, 0.1, 0.2]
+    target_void = [-0.2, -0.1, 0.0, 0.1, 0.2]
     for mat in target_material:
         for void in target_void:
             loss_hist = []

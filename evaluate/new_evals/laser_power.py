@@ -38,7 +38,6 @@ for i in inds_lp:
 
 # Sweep through the feature sizes
 
-
 path_feature_size = "/scratch/local/okuster/data/dlw_metalens/plots_feature_size_sweep/"
 
 feature_size_factor = [1., 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1]
@@ -59,6 +58,8 @@ for i in inds_fs:
                 # p.show()
 
                 em_loss_list_fs.append(np.max(loss[-20:]))
+
+print(em_loss_list_fs)
 
 fig, ax1 = plt.subplots(1, 1, figsize=(16, 8))
 lns1 = ax1.plot(lps, em_loss_list_lp, '--o', color='black', label='Laser Power')

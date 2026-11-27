@@ -25,8 +25,8 @@ def setting_loader(system: str, setup: str):
                 "init_projection": "lattice_ssp_jax",  # Initial projection used for the "precompensated" structure.
                 "init_projection_values": 0.5,  # Threshold value for the inital projection.
 
-                "target_material": -0.2,
-                "target_void": -0.2,
+                "target_material": 0.1,
+                "target_void": -0.1,
 
                 "init_em": "em_only",  # Initial EM-objective function.
                 "init_heat": "heat_only"  # Initial heat_eval-objective function.
@@ -63,18 +63,18 @@ def setting_loader(system: str, setup: str):
                 "objectives": "robust_em_heat",
                 "filters": "dose_conv_robust",
                 "filter_factor": 1,
-                "lp_deviation": 0.125,
+                "lp_deviation": 0.1,
                 "plotter_eval": "eval_robust",
                 "plotter_final": "final_robust",
                 "projection": "ssp_jax",
                 "projection_values": ConfigPrint.rho_th_GT,  # Threshold value used in projection.
-                "init_projection": "ssp_jax",
+                "init_projection": "lattice_ssp_jax",  # Initial projection used for the "precompensated" structure.
                 "init_projection_values": 0.5,
                 "optimizers": "torch_jax",
                 "conversions": "torch",
                 "backconversions": "torch2np",
                 
-                "target_material": -0.1,
+                "target_material": 0.2,
                 "target_void": -0.1,
 
                 "init_em": "em_only",

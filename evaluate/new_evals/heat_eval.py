@@ -11,12 +11,12 @@ font = {'family': 'arial',
 
 matplotlib.rc('font', **font)
 
-path_heat = "/scratch/local/okuster/data/dlw_metalens/heat_sweep_old/plots_heat_sweep/"
+path_heat = "/scratch/local/okuster/data/dlw_metalens/plots_heat_sweep/"
 
-inds = np.linspace(0, 14, 15)
+inds = np.linspace(0, 24, 25)
 
-target_material = [0.0, 0.2, 0.4, 0.6]
-target_void = [0.0, 0.2, 0.4, 0.6]
+target_material = [-0.2, -0.1, 0.0, 0.1, 0.2]
+target_void = [-0.2, -0.1, 0.0, 0.1, 0.2]
 
 em_loss_matrix = np.zeros(25)
 loss_matrix = np.zeros_like(em_loss_matrix)
