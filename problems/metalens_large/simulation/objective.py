@@ -7,6 +7,7 @@ import jax.numpy as jnp
 import autograd.numpy as anp
 from jax.debug import print as jprint
 
+from global_config import ConfigG
 from problems.metalens.simulation.objective import soft_min, _log
 from problems.metalens.simulation.simulation import printed
 from problems.metalens_large.simulation.config_structure import ConfigSim
@@ -41,14 +42,14 @@ def phase_overlap(sim_data):
     return anp.sum(Ex.values * np.exp(-1j * ideal_phase(x, y)) * weights), Ex.values, weights
 
 def reference_overlap():
-    sim_data = web.run(make_sim_tidy(np.zeros(ConfigSim.rho_shape)), task_name="reference", folder_name="metalens_large", verbose=False)
+    sim_data = web.run(make_sim_tidy(np.zeros(ConfigSim.rho_shape)), path=f"{ConfigG.PATH}/current_run.h5", task_name="reference", folder_name="metalens_large", verbose=False)
     _, Ex, weights = phase_overlap(sim_data)
     return np.sum(np.abs(Ex) * weights)**2
 
 def focus_variants_ag(rho_variants):
     sims = {f"variant_{i}": make_sim_tidy(rho_variants[i]) for i in range(len(rho_variants))}
     batch = web.run_async(sims, folder_name="metalens_large", verbose=False)
-    return anp.stack([anp.abs(phase_overlap(batch[name][0]))**2 for name in sims])
+    return anp.stack([anp.abs(phase_overlap(batch[name])[0])**2 for name in sims])
 
 @jax.custom_vjp
 def focus_variants(rho_variants):

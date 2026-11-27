@@ -15,7 +15,7 @@ class ConfigSim:
     resize_factor = 3  # Block size of the averaging before the heat simulation, the FEM-mesh is too big otherwise
 
     z_focus = 4000
-    lens_size = 100
+    lens_size = 20
     lens_height = 5
 
 
