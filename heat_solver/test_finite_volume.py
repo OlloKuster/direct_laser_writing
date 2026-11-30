@@ -22,19 +22,28 @@ def mean_T(rho):
 
 def plot_heat(structures, y=4):
     """
-    Temperature in the x-z plane at index y, log scale shared by all panels, white line: outline of the material.
+    Structure (top row) and temperature (bottom row) in the x-z plane at index y. The temperature uses a log scale
+    shared by all panels, the white line is the outline of the material.
     :param structures: {name: density} of the structures to compare.
     """
     fields = {name: np.asarray(heat(rho)) for name, rho in structures.items()}
     norm = LogNorm(vmin=1e-1, vmax=max(T.max() for T in fields.values()))
-    fig, axes = plt.subplots(1, len(structures), figsize=(5 * len(structures), 4), constrained_layout=True)
-    for ax, (name, rho) in zip(axes, structures.items()):
-        im = ax.imshow(fields[name][:, y, :].T, origin="lower", cmap="inferno", norm=norm)
-        ax.contour(np.asarray(rho)[:, y, :].T, levels=[0.5], colors="white", linewidths=1)
-        ax.set_title(f"{name}, mean T = {fields[name].mean():.3g}")
-        ax.set_xlabel("x (cells)")
-        ax.set_ylabel("z (cells)")
-    fig.colorbar(im, ax=axes, label="Virtual temperature")
+    fig, axes = plt.subplots(2, len(structures), figsize=(5 * len(structures), 8), constrained_layout=True,
+                             squeeze=False)
+    for (ax_rho, ax_T), (name, rho) in zip(axes.T, structures.items()):
+        rho_slice = np.asarray(rho)[:, y, :].T
+        im_rho = ax_rho.imshow(rho_slice, origin="lower", cmap="binary", vmin=0, vmax=1)
+        ax_rho.set_title(f"{name}, structure")
+
+        im_T = ax_T.imshow(fields[name][:, y, :].T, origin="lower", cmap="inferno", norm=norm)
+        ax_T.contour(rho_slice, levels=[0.5], colors="white", linewidths=1)
+        ax_T.set_title(f"{name}, mean T = {fields[name].mean():.3g}")
+
+        for ax in (ax_rho, ax_T):
+            ax.set_xlabel("x (cells)")
+            ax.set_ylabel("z (cells)")
+    fig.colorbar(im_rho, ax=axes[0], label="Density")
+    fig.colorbar(im_T, ax=axes[1], label="Virtual temperature")
     plt.show()
 
 
