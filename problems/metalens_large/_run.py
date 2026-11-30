@@ -68,7 +68,14 @@ def run(resolution, betas, setting: dict, loss_hist, em_loss_hist, opt, max_eval
         init_projection, projection = map(jax.checkpoint, projections(beta))
         objective = objective_loader(setting["objectives"], init_projection, filter, projection, I_ref,
                                      init_val_mat, init_val_void)
-        plotter_written = lambda x, *args: plotter_eval(init_projection(x), *args)  # Plots the written structure
+        def plotter_written(x, rho_printed, rho_nominal, projection, i):
+            """
+            Top row: written pattern, bottom row: written pattern after the dose filter (3 variants, not projected),
+            3D plots: dose filtered pattern of the nominal laser power.
+            """
+            rho_written = init_projection(x)
+            rho_filtered = filter(rho_written)
+            plotter_eval(rho_written, rho_filtered, rho_filtered[len(rho_filtered) // 2], lambda r: r, i)
 
         rho_0, loss, em_loss, grads = optimizer_nlopt(rho_0, objective, mask, filter, projection, init_projection,
                                                       plotter_written, max_evals, eval=eval,
