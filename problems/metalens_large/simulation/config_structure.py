@@ -12,12 +12,12 @@ class ConfigSim:
 
     eps = (1., 1.53**2)
     kappa = (1e-5, 1)
-    resize_factor = 3  # Block size of the averaging before the heat simulation, can go down to 1 (~100 B VRAM per cell)
+    resize_factor = 1  # Block size of the averaging before the heat simulation, can go down to 1 (~100 B VRAM per cell)
     folder_name = "metalens_large"  # tidy3d folder, all of its tasks are deleted after every iteration
 
     z_focus = 4000
     lens_size = 100
-    lens_height = 5
+    lens_height = 3.5
 
 
     buffer_side = 1

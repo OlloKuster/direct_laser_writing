@@ -46,6 +46,7 @@ def make_sim_tidy(rho):
         center=(0, 0, ConfigSim.center_z),
         size=(td.inf, 0, td.inf),
         freqs=[ConfigSim.freq0],
+        fields=["Ex"],
         name="field_xz"
     )
 
