@@ -16,7 +16,7 @@ class ConfigSim:
     folder_name = "metalens_large"  # tidy3d folder, all of its tasks are deleted after every iteration
 
     z_focus = 4000
-    lens_size = 20
+    lens_size = 100
     lens_height = 5
 
 
