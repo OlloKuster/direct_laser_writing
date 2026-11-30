@@ -12,7 +12,7 @@ class ConfigSim:
 
     eps = (1., 1.53**2)
     kappa = (1e-5, 1)
-    resize_factor = 3  # Block size of the averaging before the heat simulation, the FEM-mesh is too big otherwise
+    resize_factor = 3  # Block size of the averaging before the heat simulation, can go down to 1 (~100 B VRAM per cell)
     folder_name = "metalens_large"  # tidy3d folder, all of its tasks are deleted after every iteration
 
     z_focus = 4000
