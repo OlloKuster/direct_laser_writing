@@ -34,7 +34,7 @@ def run(resolution, betas, setting: dict, loss_hist, em_loss_hist, opt, max_eval
 
     # Design variable, no material at the outer edges and in the top layer
     rho_shape = (round(ConfigSim.lens_size * resolution),) * 2 + (round(ConfigSim.lens_height * resolution),)
-    rho_0 = np.full(rho_shape, 0.5)
+    rho_0 = np.full(rho_shape, 0.45)
     mask = np.ones(rho_shape)
     mask[-round(ConfigSim.buffer_side * resolution):] = 0
     mask[:, -round(ConfigSim.buffer_side * resolution):] = 0
@@ -56,7 +56,7 @@ def run(resolution, betas, setting: dict, loss_hist, em_loss_hist, opt, max_eval
     # Reference values: the ideal lens for the EM part, the printed starting structure for the heat part
     I_ref = reference_overlap()
     init_projection, projection = projections(betas[0])
-    rho_start = printed(np.full(rho_shape, 0.5) * mask, init_projection, filter, projection)
+    rho_start = printed(np.full(rho_shape, 1.) * mask, init_projection, filter, projection)
     T_mat, T_void, _ = heat_simulation(rho_start[len(rho_start) // 2])
     init_val_mat = (T_mat + 1e-3) / (1 + setting["target_material"])  # Small offset to avoid singularities
     init_val_void = (T_void + 1e-3) / (1 + setting["target_void"])

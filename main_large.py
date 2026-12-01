@@ -6,7 +6,7 @@ from settings._setting_loader import setting_loader
 
 
 if __name__ == "__main__":
-    td.config.local_cache.directory = "/scratch/local/okuster/tmp/"
+    td.config.local_cache.enabled = False
 
     setting = setting_loader("metalens_large", "dlw_robust")
     resolution = 10  # 1 / ConfigSim.dl, hatching (0.2 um) and slicing (0.3 um) are whole voxels

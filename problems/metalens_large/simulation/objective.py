@@ -17,11 +17,22 @@ from jax.debug import print as jprint
 
 from global_config import ConfigG
 from optimizer import config
-from problems.metalens.simulation.objective import soft_min, _log
+from problems.metalens.simulation.objective import _log
 from problems.metalens.simulation.simulation import printed
 from problems.metalens_large.simulation.config_structure import ConfigSim
 from problems.metalens_large.simulation.simulation import heat_simulation, make_sim_tidy
 from utility.helper import relu
+
+
+def soft_min(foms, tau=1.):
+    """
+    Soft minimum over the process variants, so that the worst performing one is optimized for. For a single variant
+    it is exactly its figure of merit.
+    :param foms: Figures of merit of all process variants [V].
+           tau: Temperature of the soft minimum.
+    :return: Soft minimum of foms.
+    """
+    return -tau * (nn.logsumexp(-foms / tau, axis=-1) - jnp.log(foms.shape[-1]))  # 1/n term pulled out
 
 
 def r_s_kernel(x, y):
@@ -162,7 +173,7 @@ def objective_em_heat_f(init_projection, filter, projection, I_ref, init_values)
         heat = jnp.stack([jnp.stack(heat_simulation(r)[:2]) for r in rho_p])
         n_heat = (heat - init_values) / init_values
         foms = eta * (1 - jnp.linalg.norm(relu(n_heat), axis=1))
-        fom_min = soft_min(foms)
+        fom_min = soft_min(foms, tau=0.02)
 
         _log({"eta": eta, "n_heat": n_heat, "fom": foms, "fom_min": fom_min})
         return fom_min, (eta, rho_p[len(rho_p) // 2])
