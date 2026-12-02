@@ -80,8 +80,8 @@ def heat_simulation(rho_p):
     n = [s // f for s in rho_p.shape]
     rho_p = rho_p[:n[0] * f, :n[1] * f, :n[2] * f].reshape(n[0], f, n[1], f, n[2], f).mean(axis=(1, 3, 5))
 
-    kappa_mat = f2param(rho_p**3, ConfigSim.kappa)
-    kappa_void = f2param((1 - rho_p)**3, ConfigSim.kappa)
+    kappa_mat = f2param(rho_p, ConfigSim.kappa)
+    kappa_void = f2param((1 - rho_p), ConfigSim.kappa)
     T_mat = temperature(kappa_mat, rho_p, sinks=((False, False), (False, False), (True, False)))  # Substrate
     # Outer x/y faces and top, the mirror planes (index 0) are insulated
     T_void = temperature(kappa_void, 1 - rho_p,

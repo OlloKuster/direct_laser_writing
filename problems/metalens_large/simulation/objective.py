@@ -173,7 +173,7 @@ def objective_em_heat_f(init_projection, filter, projection, I_ref, init_values)
         heat = jnp.stack([jnp.stack(heat_simulation(r)[:2]) for r in rho_p])
         n_heat = (heat - init_values) / init_values
         foms = eta * (1 - jnp.linalg.norm(relu(n_heat), axis=1))
-        fom_min = soft_min(foms, tau=0.02)
+        fom_min = jnp.min(foms)
 
         _log({"eta": eta, "n_heat": n_heat, "fom": foms, "fom_min": fom_min})
         return fom_min, (eta, rho_p[len(rho_p) // 2])

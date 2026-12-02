@@ -170,8 +170,8 @@ def setting_loader(system: str, setup: str):
                 "init_projection": "lattice_ssp_jax",  # Writing pattern on the hatching/slicing lattice.
                 "init_projection_values": 0.5,
 
-                "target_material": 0.0,
-                "target_void": 0.0,
+                "target_material": 0.2,
+                "target_void": 0.2,
             }
             return setting_dict
 
