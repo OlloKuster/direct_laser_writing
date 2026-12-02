@@ -137,7 +137,7 @@ if __name__ == "__main__":
     parser.add_argument("path", help="h5 file written by problems/metalens_large/_run.py")
     parser.add_argument("--dataset", default="rho_printed", choices=["rho_printed", "rho_written", "rho_design"])
     parser.add_argument("--downsample", type=int, default=2, help="Block size of the averaging, 1 = full resolution")
-    parser.add_argument("--z-scale", type=float, default=10., help="Exaggeration of z")
+    parser.add_argument("--z-scale", type=float, default=1., help="Exaggeration of z")
     parser.add_argument("--mode", default="surface", choices=["surface", "volume", "pattern"],
                         help="Iso-surface at --threshold (default), volume rendering of the density or scan lines of "
                              "the writing pattern after the initial projection")
