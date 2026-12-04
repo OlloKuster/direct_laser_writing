@@ -52,18 +52,41 @@ def full_setup(quadrant):
 final[..., :bottom] = np.nan  # Same look as the others, the substrate is drawn separately
 for name, data, cmap in (("density", full_setup(density), "binary"), ("writing_pattern", full_setup(written), "binary"),
                          ("dose", full_setup(dose), "inferno"), ("final_design", final, "binary")):
-    plane = data[:, data.shape[1] // 2]  # x-z plane through the lens centre
+    # x-z plane through the lens centre. The writing pattern is only non-zero on the hatching lines, so its plane is
+    # the written line closest to the centre.
+    rows = np.arange(data.shape[1])
+    if name == "writing_pattern":
+        rows = rows[np.nansum(data, axis=(0, 2)) > 0]
+    row = rows[np.argmin(np.abs(rows - data.shape[1] // 2))]
+    plane = data[:, row]
     width, z0 = plane.shape[0] / resolution, -bottom / resolution
     cmap = plt.get_cmap(cmap).copy()
     cmap.set_bad("lightsteelblue")  # Substrate
 
     plt.figure(figsize=(8, 5))
-    plt.imshow(plane.T, origin="lower", cmap=cmap, vmin=0, vmax=1,
+    plt.imshow(plane.T, origin="lower", cmap=cmap, vmin=0, vmax=1, interpolation="nearest",  # 1-voxel lines
                extent=(-width / 2, width / 2, z0, z0 + plane.shape[1] / resolution))
     plt.colorbar(label=name.replace("_", " "))
     plt.xlabel(r"x ($\mathrm{\mu}$m)")
     plt.ylabel(r"z ($\mathrm{\mu}$m)")
-    plt.title(f"{name.replace('_', ' ').capitalize()} (substrate surface at z = 0)")
+    plt.title(f"{name.replace('_', ' ').capitalize()}, y = {(row - data.shape[1] / 2 + 0.5) / resolution:.2f} um "
+              f"(substrate surface at z = 0)")
     plt.tight_layout()
     plt.savefig(path.replace(".h5", f"_{name}.png"), dpi=300)
     plt.close()
+
+# Laser paths seen from the top: one written layer, the scan lines run along x and are one hatching distance apart
+pattern = full_setup(written)
+layers = np.nonzero(np.nansum(pattern, axis=(0, 1)) > 0)[0]
+layer = layers[len(layers) // 2]  # Written layer in the middle of the lens height
+width = pattern.shape[0] / resolution
+plt.figure(figsize=(7, 6))
+plt.imshow(pattern[:, :, layer].T, origin="lower", cmap="binary", vmin=0, vmax=1, interpolation="nearest",
+           extent=(-width / 2, width / 2, -width / 2, width / 2))
+plt.colorbar(label="writing pattern")
+plt.xlabel(r"x ($\mathrm{\mu}$m)")
+plt.ylabel(r"y ($\mathrm{\mu}$m)")
+plt.title(f"Laser paths, layer at z = {(layer - bottom + 0.5) / resolution:.2f} um")
+plt.tight_layout()
+plt.savefig(path.replace(".h5", "_writing_pattern_top.png"), dpi=300)
+plt.close()
