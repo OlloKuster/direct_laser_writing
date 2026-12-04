@@ -1,8 +1,7 @@
 """
-Reads the density (design variable) of a saved metalens result (small FDFD lens or large tidy3d lens) and plots the
-density, the writing pattern, the accumulated dose and the final design (nominal laser power). Each plot is an x-z
-cross section through the lens centre over the whole setup: the full (mirrored) lens on the substrate, with the air
-around it up to the edges of the simulation. The plots are saved next to the h5 file.
+Plots the full structure of a small metalens result (problems/metalens/_run.py): density (design variable), writing
+pattern, accumulated dose (nominal laser power) and final design, each as an x-z cross section through the centre of
+the whole simulation domain (mirrored lens, substrate below, air above). Saved next to the h5 file.
 
 Usage: python -m evaluate.new_evals.plot_designs path/to/data_0_inf.h5
 """
@@ -10,83 +9,61 @@ import sys
 
 import h5py
 import jax
-import jax.numpy as jnp
 import matplotlib.pyplot as plt
 import numpy as np
 
 from filtering._filter_loader import filter_loader
+from filtering.dose_model.config_print import ConfigPrint
 from filtering.dose_model.utils_dose_sim import calc_psf_GT
-from projection._projection_loader import projection_loader
-from settings._setting_loader import setting_loader
+from problems.metalens.simulation.config_structure import ConfigSim
+from utility.helper import split_int
 
 jax.config.update("jax_enable_x64", True)
 
-# Has to match the run that produced the file
-SYSTEM, SETUP = "metalens_large", "dlw_robust"  # or "metalens", "dlw_robust" for the small lens
-RESOLUTION = 10  # 10 for the large lens, the resolution of the run for the small one (e.g. 14)
-BETA = np.inf
-
-LARGE = SYSTEM == "metalens_large"
-if LARGE:
-    from problems.metalens_large.simulation.config_structure import ConfigSim
-    SUBSTRATE, SIDE = ConfigSim.thickness_substrate, ConfigSim.margin_side  # Thickness, air beside the lens [um]
-else:
-    from problems.metalens.simulation.config_structure import ConfigSim
-    SUBSTRATE, SIDE = ConfigSim.buffer_bottom, ConfigSim.dpml
-SETTING = setting_loader(SYSTEM, SETUP)
-
 path = sys.argv[1]
 with h5py.File(path, "r") as f:
-    density = list(f.values())[0]["rho_design"][:]
+    grp = f["lens_3d"]
+    density = grp["rho_design"][:]  # Quadrant, the lens centre is at the end
+    written = grp["rho"][:]  # Writing pattern (after the initial projection), quadrant
+    final = (grp["eps_normal"][:] - ConfigSim.epsilon[0]) / (ConfigSim.epsilon[1] - ConfigSim.epsilon[0])  # Full domain
 
-# Mask of the run: the side buffer is at the outer edge (large lens: high indices, small lens: low indices)
-buffer, top = round(ConfigSim.buffer_side * RESOLUTION), round(ConfigSim.buffer_top * RESOLUTION)
-outer = slice(-buffer, None) if LARGE else slice(None, buffer)
-mask = np.ones(density.shape)
-mask[outer], mask[:, outer], mask[..., -top:] = 0, 0, 0
-
-# Same chain as in the optimization: (design filter) -> writing pattern -> dose -> final design
-pad = round(SETTING.get("design_filter_radius", 0) * RESOLUTION)
-smoothed = filter_loader("conic_jax", pad)(jnp.pad(density, pad, mode="symmetric"))[pad:-pad, pad:-pad, pad:-pad] \
-    * mask if pad > 0 else density * mask
-written = projection_loader(SETTING["init_projection"], SETTING["init_projection_values"], BETA, RESOLUTION)(smoothed)
-psf = calc_psf_GT(SETTING["filter_factor"] * RESOLUTION)
-dose = filter_loader(SETTING["filters"], SETTING["filter_factor"] * RESOLUTION, SETTING["lp_deviation"], psf)(written)
-dose = dose[len(dose) // 2] if dose.ndim == 4 else dose  # Nominal laser power of the robust filter
-final = np.array(projection_loader(SETTING["projection"], SETTING["projection_values"], BETA, RESOLUTION)(dose))
-if not LARGE:
-    final[..., :int(np.ceil(0.5 * RESOLUTION))] = 1  # Like its simulation: the bottom 0.5 um is attached material
+resolution = round(density.shape[2] / ConfigSim.rho_shape[2])
+dose = np.asarray(filter_loader("dose_conv", resolution, ConfigPrint.lp, calc_psf_GT(resolution))(written))
+bottom = int(np.ceil((ConfigSim.buffer_bottom + ConfigSim.dpml) * resolution))  # Substrate (incl. PML) below the lens
 
 
-def full_lens(q):
+def full_setup(quadrant):
     """
-    x-z plane through the lens centre, mirrored to the full width.
-    :param q: Quadrant [nx, ny, nz], large lens: centre at index 0, small lens: centre at the end behind the side
-              buffer, which is cropped like in its simulation.
-    :return: Plane [2 nx, nz], x from left to right.
+    Places a quadrant into the whole simulation domain like build_eps: the side buffer at the centre is cropped, the
+    quadrant mirrored and padded with air at the sides and on top. The substrate rows are left empty (NaN).
+    :param quadrant: Quadrant of the lens [nx, ny, nz].
+    :return: Whole domain [Nx, Ny, Nz].
     """
-    q = np.asarray(q)
-    if not LARGE:
-        q = q[:-buffer, :-buffer][::-1, ::-1]  # Centre to index 0
-    return np.concatenate([np.flip(q[:, 0], axis=0), q[:, 0]], axis=0)
+    buffer = int(ConfigSim.buffer_side * resolution)
+    q = quadrant[:-buffer, :-buffer]
+    q = np.concatenate([q, np.flip(q, axis=0)], axis=0)
+    q = np.concatenate([q, np.flip(q, axis=1)], axis=1)
+    domain = [int(np.ceil(s * resolution)) for s in ConfigSim.simulation_domain_shape]
+    q = np.pad(q, [split_int(domain[0] - q.shape[0]), split_int(domain[1] - q.shape[1]),
+                   (0, int(np.ceil((ConfigSim.space_top + ConfigSim.dpml) * resolution)))])
+    return np.pad(q, [(0, 0), (0, 0), (bottom, 0)], constant_values=np.nan)
 
 
-for name, data, cmap in (("density", density, "binary"), ("writing_pattern", written, "binary"),
-                         ("dose", dose, "inferno"), ("final_design", final, "binary")):
-    plane = full_lens(data)
-    half, height = plane.shape[0] / RESOLUTION / 2, plane.shape[1] / RESOLUTION
+final[..., :bottom] = np.nan  # Same look as the others, the substrate is drawn separately
+for name, data, cmap in (("density", full_setup(density), "binary"), ("writing_pattern", full_setup(written), "binary"),
+                         ("dose", full_setup(dose), "inferno"), ("final_design", final, "binary")):
+    plane = data[:, data.shape[1] // 2]  # x-z plane through the lens centre
+    width, z0 = plane.shape[0] / resolution, -bottom / resolution
+    cmap = plt.get_cmap(cmap).copy()
+    cmap.set_bad("lightsteelblue")  # Substrate
 
-    fig, ax = plt.subplots(figsize=(12, 4))
-    ax.set_facecolor(plt.get_cmap(cmap)(0))  # Air around the lens has the colour of 0
-    im = ax.imshow(plane.T, origin="lower", extent=(-half, half, 0, height), cmap=cmap, vmin=0, vmax=1,
-                   aspect="auto")
-    ax.axhspan(-SUBSTRATE, 0, color="lightsteelblue", label="Substrate")
-    ax.set_xlim(-half - SIDE, half + SIDE)
-    ax.set_ylim(-SUBSTRATE, height + ConfigSim.space_top)
-    ax.set_xlabel(r"x ($\mathrm{\mu}$m)")
-    ax.set_ylabel(r"z ($\mathrm{\mu}$m)")
-    ax.legend(loc="upper right")
-    fig.colorbar(im, ax=ax, label=name.replace("_", " "))
-    fig.tight_layout()
-    fig.savefig(path.replace(".h5", f"_{name}.png"), dpi=300)
-    plt.close(fig)
+    plt.figure(figsize=(8, 5))
+    plt.imshow(plane.T, origin="lower", cmap=cmap, vmin=0, vmax=1,
+               extent=(-width / 2, width / 2, z0, z0 + plane.shape[1] / resolution))
+    plt.colorbar(label=name.replace("_", " "))
+    plt.xlabel(r"x ($\mathrm{\mu}$m)")
+    plt.ylabel(r"z ($\mathrm{\mu}$m)")
+    plt.title(f"{name.replace('_', ' ').capitalize()} (substrate surface at z = 0)")
+    plt.tight_layout()
+    plt.savefig(path.replace(".h5", f"_{name}.png"), dpi=300)
+    plt.close()
