@@ -169,6 +169,7 @@ def setting_loader(system: str, setup: str):
                 "projection_values": ConfigPrint.rho_th_GT,  # Threshold value used in projection.
                 "init_projection": "lattice_ssp_jax",  # Writing pattern on the hatching/slicing lattice.
                 "init_projection_values": 0.5,
+                "design_filter_radius": 0.4,  # Conic filter before the lattice projection [um], 0 switches it off
 
                 "target_material": 0.2,
                 "target_void": 0.2,

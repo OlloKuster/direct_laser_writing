@@ -1,5 +1,6 @@
 import h5py
 import jax
+import jax.numpy as jnp
 import numpy as np
 import tidy3d.web as web
 
@@ -49,8 +50,25 @@ def run(resolution, betas, setting: dict, loss_hist, em_loss_hist, opt, max_eval
     psf_GT = calc_psf_GT(filter_values) if setting["filters"].startswith("dose_conv") else None
     filter = filter_loader(setting["filters"], filter_values, setting["lp_deviation"], psf_GT)
 
+    # Design filter before the lattice projection: no isolated exposures, contiguous written regions
+    pad = round(setting.get("design_filter_radius", 0) * resolution)
+    design_filter = filter_loader("conic_jax", pad) if pad > 0 else None
+
+    def smooth(x):
+        """
+        Conic design filter with mirrored padding on all sides: the mirror planes (x = 0, y = 0) and the substrate
+        are not treated as void. The mask is applied again, so the buffer regions stay empty.
+        :param x: Design variable [nx, ny, nz].
+        :return: Smoothed design variable [nx, ny, nz].
+        """
+        if design_filter is None:
+            return x
+        x = jnp.pad(x, pad, mode="symmetric")
+        return design_filter(x)[pad:-pad, pad:-pad, pad:-pad] * mask
+
     def projections(beta):
-        return (projection_loader(setting["init_projection"], setting["init_projection_values"], beta, resolution),
+        lattice = projection_loader(setting["init_projection"], setting["init_projection_values"], beta, resolution)
+        return (lambda x: lattice(smooth(x)),
                 projection_loader(setting["projection"], setting["projection_values"], beta, resolution))
 
     # Reference values: the ideal lens for the EM part, the printed starting structure for the heat part
