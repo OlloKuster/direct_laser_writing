@@ -168,9 +168,11 @@ def objective_em_heat_f(init_projection, filter, projection, I_ref, init_values)
     init_values = jnp.asarray(init_values)
 
     def objective(rho):
-        rho_p = printed(rho, init_projection, filter, projection)
+        # Only the inputs are kept for the backward pass: the printing chain (design filter, writing pattern, dose,
+        # projection) and the heat solves of each variant are recomputed there, one at a time
+        rho_p = jax.checkpoint(lambda r: printed(r, init_projection, filter, projection))(rho)
         eta = focus_variants(rho_p) / I_ref
-        heat = jnp.stack([jnp.stack(heat_simulation(r)[:2]) for r in rho_p])
+        heat = jnp.stack([jnp.stack(jax.checkpoint(heat_simulation)(r)[:2]) for r in rho_p])
         n_heat = (heat - init_values) / init_values
         foms = eta * (1 - jnp.linalg.norm(relu(n_heat), axis=1))
         fom_min = jnp.min(foms)
