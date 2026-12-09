@@ -171,8 +171,8 @@ def setting_loader(system: str, setup: str):
                 "init_projection_values": 0.5,
                 "design_filter_radius": 0.4,  # Conic filter before the lattice projection [um], 0 switches it off
 
-                "target_material": 0.2,
-                "target_void": 0.2,
+                "target_material": 0.0,
+                "target_void": 0.0,
             }
             return setting_dict
 

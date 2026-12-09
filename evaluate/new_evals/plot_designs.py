@@ -20,7 +20,8 @@ from utility.helper import split_int
 
 jax.config.update("jax_enable_x64", True)
 
-path = sys.argv[1]
+# path = sys.argv[1]
+path = "/scratch/local/okuster/data/dlw_metalens/plots_large_metalens/plots_large_metalens/plots_large_metalens/data_0_inf.h5"
 with h5py.File(path, "r") as f:
     grp = f["lens_3d"]
     density = grp["rho_design"][:]  # Quadrant, the lens centre is at the end
@@ -51,7 +52,7 @@ def full_setup(quadrant):
 
 final[..., :bottom] = np.nan  # Same look as the others, the substrate is drawn separately
 for name, data, cmap in (("density", full_setup(density), "binary"), ("writing_pattern", full_setup(written), "binary"),
-                         ("dose", full_setup(dose), "inferno"), ("final_design", final, "binary")):
+                         ("dose", full_setup(dose), "binary"), ("final_design", final, "binary")):
     # x-z plane through the lens centre. The writing pattern is only non-zero on the hatching lines, so its plane is
     # the written line closest to the centre.
     rows = np.arange(data.shape[1])
@@ -61,7 +62,7 @@ for name, data, cmap in (("density", full_setup(density), "binary"), ("writing_p
     plane = data[:, row]
     width, z0 = plane.shape[0] / resolution, -bottom / resolution
     cmap = plt.get_cmap(cmap).copy()
-    cmap.set_bad("lightsteelblue")  # Substrate
+    # cmap.set_bad("lightsteelblue")  # Substrate
 
     plt.figure(figsize=(8, 5))
     plt.imshow(plane.T, origin="lower", cmap=cmap, vmin=0, vmax=1, interpolation="nearest",  # 1-voxel lines

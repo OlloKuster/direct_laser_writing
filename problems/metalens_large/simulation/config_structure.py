@@ -17,7 +17,7 @@ class ConfigSim:
 
     z_focus = 4000
     lens_size = 100
-    lens_height = 6
+    lens_height = 4
 
 
     buffer_side = 1
