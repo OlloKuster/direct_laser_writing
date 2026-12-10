@@ -170,9 +170,20 @@ if not three_d:
 if three_d:
     import pyvista as pv
 
-    with h5py.File(path_solved, "a") as f:
+    # Final design (eps) and |E| (saved in path_solved by a run with PLOT_FIELD), both in the whole domain
+    with h5py.File(path, "r") as f:
+        eps = f["lens_3d"]["eps_normal"][:]
+    with h5py.File(path_solved, "r") as f:
         field = f["field"][:]
 
-    p = pv.Plotter(off_screen=False, window_size=(1600, 1200))
-    p.add_mesh(pv.wrap(field).contour(), cmap="binary", show_scalar_bar=False)
-    p.show()
+    # Same style as evaluate/new_evals/small_metalens.py: structure as contour, field as volume
+    p = pv.Plotter(off_screen=True)
+    p.add_mesh(pv.wrap(eps).contour(), cmap="binary")
+    p.add_volume(pv.wrap(100 * np.clip(field, 7.5e-3, 100)), cmap="RdBu")
+    p.camera_position = "yz"
+    p.camera.elevation = 20
+    p.camera.azimuth = -45
+    p.remove_scalar_bar()
+    p.camera.zoom(1.3)
+    p.show(screenshot=path.replace(".h5", "_field_3d.png"))
+    p.close()
