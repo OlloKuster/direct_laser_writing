@@ -25,9 +25,11 @@ jax.config.update("jax_enable_x64", True)
 
 PLOT_FIELD = False  # Solves the EM problem of the final design (jaxwell) and plots |E|
 PLOT_HEAT = False  # Solves the heat problems of the printed structure (tofea) and plots the temperatures
+LOAD = True  # Loads saved results of the solves (<file>_solved.h5) instead of solving again, if they exist
 
 # path = sys.argv[1]
 path = "/scratch/local/okuster/data/dlw_metalens/plots_lp_robust_final/data_0_inf.h5"
+path_solved = path.replace(".h5", "_solved.h5")  # Results of the EM and heat solves
 with h5py.File(path, "r") as f:
     grp = f["lens_3d"]
     density = grp["rho_design"][:]  # Quadrant, the lens centre is at the end
@@ -92,14 +94,40 @@ def save_image(plane, name, cmap, norm, outline):
     plt.close(fig)
 
 
-if PLOT_FIELD:
-    from problems.metalens.simulation.simulation import solve_em
+def solved(name, solve):
+    """
+    Result of a solve: loaded from path_solved if LOAD is set and it was saved before, otherwise solved and saved there.
+    :param name: Name of the dataset in path_solved.
+    :param solve: Function without arguments that computes the result.
+    :return: Result as a numpy array.
+    """
+    with h5py.File(path_solved, "a") as f:
+        if LOAD and name in f:
+            print(f"{name}: loaded from {path_solved}")
+            return f[name][:]
+    result = np.asarray(solve())
+    with h5py.File(path_solved, "a") as f:
+        if name in f:
+            del f[name]
+        f.create_dataset(name, data=result, compression="gzip")
+    print(f"{name}: solved and saved to {path_solved}")
+    return result
 
+
+if PLOT_FIELD:
     with h5py.File(path, "r") as f:
         eps = f["lens_3d"]["eps_normal"][:]  # Whole simulation domain
-    currents = jnp.ones((ConfigSim.currents_shape[0] * resolution, ConfigSim.currents_shape[1] * resolution, 1),
-                        jnp.complex128)  # Same plane wave source as in problems/metalens/_run.py
-    E = np.linalg.norm(np.abs(np.stack(solve_em(jnp.asarray(eps), currents, resolution))), axis=0)
+
+
+    def solve_field():
+        """|E| of the final design in the whole domain, same plane wave source as in problems/metalens/_run.py."""
+        from problems.metalens.simulation.simulation import solve_em
+        currents = jnp.ones((ConfigSim.currents_shape[0] * resolution, ConfigSim.currents_shape[1] * resolution, 1),
+                            jnp.complex128)
+        return np.linalg.norm(np.abs(np.stack(solve_em(jnp.asarray(eps), currents, resolution))), axis=0)
+
+
+    E = solved("field", solve_field)
 
     pml = int(ConfigSim.dpml * resolution)
     plane = E[E.shape[0] // 2, pml:-pml, pml:-pml]  # Slice through the lens centre, whole domain without the PML
@@ -109,8 +137,6 @@ if PLOT_FIELD:
     save_image(plane, "field", "magma", plt.Normalize(0, plane.max()), outline)
 
 if PLOT_HEAT:
-    from tofea.fea3d import FEA3D_T
-
     # Printed structure of the quadrant like in the optimization (nominal laser power), beta from data_{id}_{beta}.h5
     beta = float(path.rsplit("_", 1)[-1].removesuffix(".h5"))
     printed = np.asarray(projection_loader("ssp_jax", ConfigPrint.rho_th_GT, beta, resolution)(dose))
@@ -121,9 +147,17 @@ if PLOT_HEAT:
     sinks_void = (jnp.zeros(nodes, dtype=bool).at[0].set(True).at[-1].set(True).at[:, 0].set(True)
                   .at[:, -1].set(True).at[..., -1].set(True))
     outline = lens(printed)
-    for name, sinks, source in (("material", sinks_material, printed), ("void", sinks_void, 1 - printed)):
+
+
+    def solve_heat(sinks, source):
+        """Temperature of the quadrant (tofea), from the nodes to the cells."""
+        from tofea.fea3d import FEA3D_T
         T = FEA3D_T(sinks).temperature(f2param(source, ConfigSim.kappa), jnp.pad(source, [(0, 1)] * 3))
-        T = lens(np.asarray(T).reshape(nodes)[:-1, :-1, :-1])  # Nodes to cells, full lens
+        return np.asarray(T).reshape(nodes)[:-1, :-1, :-1]
+
+
+    for name, sinks, source in (("material", sinks_material, printed), ("void", sinks_void, 1 - printed)):
+        T = lens(solved(f"temperature_{name}", lambda: solve_heat(sinks, source)))  # Full lens
         plane = T[T.shape[0] // 2]  # Slice through the lens centre, same size as the design plots
         print(f"temperature {name}: mean {T.mean():.3g}, max {T.max():.3g}")
         norm = LogNorm(vmin=max(np.percentile(plane[plane > 0], 1), 1e-12), vmax=plane.max(), clip=True)
