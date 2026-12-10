@@ -9,16 +9,22 @@ import sys
 
 import h5py
 import jax
+import jax.numpy as jnp
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.colors import LogNorm
 
 from filtering._filter_loader import filter_loader
 from filtering.dose_model.config_print import ConfigPrint
 from filtering.dose_model.utils_dose_sim import calc_psf_GT
 from problems.metalens.simulation.config_structure import ConfigSim
-from utility.helper import split_int
+from projection._projection_loader import projection_loader
+from utility.helper import f2param, split_int
 
 jax.config.update("jax_enable_x64", True)
+
+PLOT_FIELD = False  # Solves the EM problem of the final design (jaxwell) and plots |E|
+PLOT_HEAT = False  # Solves the heat problems of the printed structure (tofea) and plots the temperatures
 
 # path = sys.argv[1]
 path = "/scratch/local/okuster/data/dlw_metalens/plots_lp_robust_final/data_0_inf.h5"
@@ -52,12 +58,8 @@ final = final[x0:x0 + shape[0], y0:y0 + shape[1], z0:z0 + shape[2]]
 
 for name, data in (("density", lens(density)), ("writing_pattern", np.round(lens(written))), ("dose", lens(dose)),
                    ("final_design", final)):
-    # x-z plane through the lens centre. The writing pattern is only non-zero on the hatching lines, so its plane is
-    # the written line closest to the centre.
-    rows = np.arange(data.shape[1])
-    if name == "writing_pattern":
-        rows = rows[data.sum(axis=(0, 2)) > 0]
-    plane = data[rows[np.argmin(np.abs(rows - data.shape[0] // 2))]]
+    # y-z slice through the lens centre. The scan lines run along x, so every x slice contains the written points.
+    plane = data[data.shape[0] // 2]
 
     # The design variable often only varies slightly around its start value, so its colour scale is stretched to its
     # own range (1st to 99th percentile), the others are shown from 0 to 1
@@ -70,3 +72,59 @@ for name, data in (("density", lens(density)), ("writing_pattern", np.round(lens
     ax.axis("off")
     fig.savefig(path.replace(".h5", f"_{name}.png"), dpi=300)
     plt.close(fig)
+
+
+def save_image(plane, name, cmap, norm, outline):
+    """
+    Saves a slice like the plots above (no axes, frames or colorbar) with the outline of the design as a white line.
+    :param plane: Values in the slice [n1, n2].
+    :param name: Appended to the file name.
+    :param norm: Colour normalisation.
+    :param outline: Density in the same slice, its 0.5 contour is drawn.
+    """
+    fig = plt.figure(figsize=(8, 8 * plane.shape[1] / plane.shape[0]))
+    ax = fig.add_axes([0, 0, 1, 1])
+    ax.imshow(plane.T, origin="lower", cmap=cmap, norm=norm, interpolation="nearest", aspect="auto")
+    ax.contour(outline.T, levels=[0.5], colors="white", linewidths=0.8, origin="lower",
+               extent=(-0.5, plane.shape[0] - 0.5, -0.5, plane.shape[1] - 0.5))
+    ax.axis("off")
+    fig.savefig(path.replace(".h5", f"_{name}.png"), dpi=300)
+    plt.close(fig)
+
+
+if PLOT_FIELD:
+    from problems.metalens.simulation.simulation import solve_em
+
+    with h5py.File(path, "r") as f:
+        eps = f["lens_3d"]["eps_normal"][:]  # Whole simulation domain
+    currents = jnp.ones((ConfigSim.currents_shape[0] * resolution, ConfigSim.currents_shape[1] * resolution, 1),
+                        jnp.complex128)  # Same plane wave source as in problems/metalens/_run.py
+    E = np.linalg.norm(np.abs(np.stack(solve_em(jnp.asarray(eps), currents, resolution))), axis=0)
+
+    pml = int(ConfigSim.dpml * resolution)
+    plane = E[E.shape[0] // 2, pml:-pml, pml:-pml]  # Slice through the lens centre, whole domain without the PML
+    outline = (eps[eps.shape[0] // 2, pml:-pml, pml:-pml] - ConfigSim.epsilon[0]) / (
+            ConfigSim.epsilon[1] - ConfigSim.epsilon[0])
+    print(f"field: max |E| {plane.max():.3g}")
+    save_image(plane, "field", "magma", plt.Normalize(0, plane.max()), outline)
+
+if PLOT_HEAT:
+    from tofea.fea3d import FEA3D_T
+
+    # Printed structure of the quadrant like in the optimization (nominal laser power), beta from data_{id}_{beta}.h5
+    beta = float(path.rsplit("_", 1)[-1].removesuffix(".h5"))
+    printed = np.asarray(projection_loader("ssp_jax", ConfigPrint.rho_th_GT, beta, resolution)(dose))
+
+    # Same sinks as heat_simulation of the small lens: material at the substrate, void at the sides and the top
+    nodes = tuple(s + 1 for s in printed.shape)
+    sinks_material = jnp.zeros(nodes, dtype=bool).at[..., 0].set(True)
+    sinks_void = (jnp.zeros(nodes, dtype=bool).at[0].set(True).at[-1].set(True).at[:, 0].set(True)
+                  .at[:, -1].set(True).at[..., -1].set(True))
+    outline = lens(printed)
+    for name, sinks, source in (("material", sinks_material, printed), ("void", sinks_void, 1 - printed)):
+        T = FEA3D_T(sinks).temperature(f2param(source, ConfigSim.kappa), jnp.pad(source, [(0, 1)] * 3))
+        T = lens(np.asarray(T).reshape(nodes)[:-1, :-1, :-1])  # Nodes to cells, full lens
+        plane = T[T.shape[0] // 2]  # Slice through the lens centre, same size as the design plots
+        print(f"temperature {name}: mean {T.mean():.3g}, max {T.max():.3g}")
+        norm = LogNorm(vmin=max(np.percentile(plane[plane > 0], 1), 1e-12), vmax=plane.max(), clip=True)
+        save_image(plane, f"temperature_{name}", "inferno", norm, outline[outline.shape[0] // 2])
