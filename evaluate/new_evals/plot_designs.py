@@ -1,8 +1,7 @@
 """
-Plots the design region of a small metalens result (problems/metalens/_run.py): density (design variable), writing
-pattern, accumulated dose (nominal laser power) and final design, each as an x-z cross section through the lens centre.
-Only the structure itself is drawn (no axes, frames or colorbars) and all images have the same size. Saved next to the
-h5 file.
+Plots the full structure of a small metalens result (problems/metalens/_run.py): density (design variable), writing
+pattern, accumulated dose (nominal laser power) and final design, each as an x-z cross section through the centre of
+the whole simulation domain (mirrored lens, substrate below, air above). Saved next to the h5 file.
 
 Usage: python -m evaluate.new_evals.plot_designs path/to/data_0_inf.h5
 """
@@ -22,7 +21,7 @@ from utility.helper import split_int
 jax.config.update("jax_enable_x64", True)
 
 # path = sys.argv[1]
-path = "/scratch/local/okuster/data/dlw_metalens/plots_large_metalens/plots_large_metalens/plots_large_metalens/data_0_inf.h5"
+path = "/scratch/local/okuster/data/dlw_metalens/plots_lp_robust_final/data_0_inf.h5"
 with h5py.File(path, "r") as f:
     grp = f["lens_3d"]
     density = grp["rho_design"][:]  # Quadrant, the lens centre is at the end
@@ -51,14 +50,14 @@ x0, y0 = (split_int(final.shape[i] - shape[i])[0] for i in range(2))
 z0 = int(np.ceil((ConfigSim.buffer_bottom + ConfigSim.dpml) * resolution))
 final = final[x0:x0 + shape[0], y0:y0 + shape[1], z0:z0 + shape[2]]
 
-for name, data in (("density", lens(density)), ("writing_pattern", lens(written)), ("dose", lens(dose)),
+for name, data in (("density", lens(density)), ("writing_pattern", np.round(lens(written))), ("dose", lens(dose)),
                    ("final_design", final)):
     # x-z plane through the lens centre. The writing pattern is only non-zero on the hatching lines, so its plane is
     # the written line closest to the centre.
     rows = np.arange(data.shape[1])
     if name == "writing_pattern":
         rows = rows[data.sum(axis=(0, 2)) > 0]
-    plane = data[:, rows[np.argmin(np.abs(rows - data.shape[1] // 2))]]
+    plane = data[rows[np.argmin(np.abs(rows - data.shape[0] // 2))]]
 
     # The design variable often only varies slightly around its start value, so its colour scale is stretched to its
     # own range (1st to 99th percentile), the others are shown from 0 to 1

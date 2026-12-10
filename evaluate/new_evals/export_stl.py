@@ -3,9 +3,9 @@ import numpy as np
 import pyvista as pv
 
 # Converts the final design of a saved result into an STL of the full lens (in um), saved next to the h5 file
-path = "/scratch/local/okuster/data/dlw_metalens/plots_large_metalens/data_0_inf.h5"
+path = "/scratch/local/okuster/data/dlw_metalens/plots_large_metalens/plots_large_metalens/plots_large_metalens/data_0_inf.h5"
 voxel = 0.1  # Voxel size [um]: 0.1 for the large lens, 1 / resolution of the run for the small lens
-substrate = 0.  # Thickness of a substrate block under the lens [um], 0 exports only the lens
+substrate = 5.  # Thickness of a substrate block under the lens [um], 0 exports only the lens
 
 with h5py.File(path) as f:
     if "lens_large" in f:
