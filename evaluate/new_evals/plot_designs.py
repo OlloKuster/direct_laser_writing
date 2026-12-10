@@ -60,9 +60,14 @@ for name, data in (("density", lens(density)), ("writing_pattern", lens(written)
         rows = rows[data.sum(axis=(0, 2)) > 0]
     plane = data[:, rows[np.argmin(np.abs(rows - data.shape[1] // 2))]]
 
+    # The design variable often only varies slightly around its start value, so its colour scale is stretched to its
+    # own range (1st to 99th percentile), the others are shown from 0 to 1
+    vmin, vmax = np.percentile(plane, [1, 99]) if name == "density" else (0, 1)
+    print(f"{name}: values {plane.min():.3f} to {plane.max():.3f}, shown from {vmin:.3f} to {vmax:.3f}")
+
     fig = plt.figure(figsize=(8, 8 * plane.shape[1] / plane.shape[0]))  # Same shape for all, so the same size
     ax = fig.add_axes([0, 0, 1, 1])  # The image fills the whole figure
-    ax.imshow(plane.T, origin="lower", cmap="binary", vmin=0, vmax=1, interpolation="nearest", aspect="auto")
+    ax.imshow(plane.T, origin="lower", cmap="binary", vmin=vmin, vmax=vmax, interpolation="nearest", aspect="auto")
     ax.axis("off")
     fig.savefig(path.replace(".h5", f"_{name}.png"), dpi=300)
     plt.close(fig)
