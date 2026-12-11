@@ -13,7 +13,7 @@ import jax.numpy as jnp
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.colors import LogNorm
-
+from cmcrameri import cm
 from filtering._filter_loader import filter_loader
 from filtering.dose_model.config_print import ConfigPrint
 from filtering.dose_model.utils_dose_sim import calc_psf_GT
@@ -28,7 +28,7 @@ PLOT_HEAT = True  # Solves the heat problems of the printed structure (tofea) an
 LOAD = True  # Loads saved results of the solves (<file>_solved.h5) instead of solving again, if they exist
 three_d = True
 CROP_3D = None  # Half width [um] of the region around the lens centre shown in 3D (e.g. 10 for the large lens), None = all
-SUBSTRATE_3D = 1.  # Thickness [um] of the substrate block under the lens in 3D, 0 = no substrate
+SUBSTRATE_3D = 5.  # Thickness [um] of the substrate block under the lens in 3D, 0 = no substrate
 
 # path = sys.argv[1]
 path = "/scratch/local/okuster/data/dlw_metalens/plots_lp_robust_final/data_0_inf.h5"
@@ -197,8 +197,8 @@ if three_d:
         else:
             design = final
             written = lens(f["lens_3d"]["rho"][:])
-    # with h5py.File(path_solved, "r") as f:
-    #     field = f["field"][:]
+    with h5py.File(path_solved, "r") as f:
+        field = f["field"][:]
 
     if CROP_3D is not None:  # Only the region around the lens centre, the full large lens has ~10^8 voxels
         c, w = written.shape[0] // 2, round(CROP_3D * resolution)
@@ -212,12 +212,13 @@ if three_d:
 
     # Same style as evaluate/new_evals/small_metalens.py: structure as contour, field as volume
     p = pv.Plotter(off_screen=True)
-    p.add_mesh(pv.wrap(structure).contour([0.5]), color="#E8C07D", smooth_shading=True, specular=0.4)
-    # p.add_volume(pv.wrap(100 * np.clip(field, 7.5e-3, 100)), cmap="RdBu")
+    p.add_mesh(pv.wrap(structure).contour(), cmap="binary")
+    p.add_volume(pv.wrap(100 * np.clip(field, 7.5e-3, 100)), cmap="RdBu")
     p.camera_position = "yz"
     # p.add_axes()
+    p.remove_scalar_bar()
     p.camera.elevation = 20
     p.camera.azimuth = -135
-    p.camera.zoom(1.4)
+    p.camera.zoom(1.3)
     p.show(screenshot=path.replace(".h5", "_field_3d.png"))
     p.close()
