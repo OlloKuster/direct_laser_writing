@@ -197,23 +197,33 @@ if three_d:
         else:
             design = final
             written = lens(f["lens_3d"]["rho"][:])
-    with h5py.File(path_solved, "r") as f:
-        field = f["field"][:]
 
     if CROP_3D is not None:  # Only the region around the lens centre, the full large lens has ~10^8 voxels
         c, w = written.shape[0] // 2, round(CROP_3D * resolution)
         design, written = design[c - w:c + w, c - w:c + w], written[c - w:c + w, c - w:c + w]
     structure = written  # or design
 
-    # The substrate has the same refractive index as the lens, so both are drawn as one body in one colour: filled
-    # layers under the structure, one common contour
-    n_sub = round(SUBSTRATE_3D * resolution)
-    structure = np.concatenate([np.ones(structure.shape[:2] + (n_sub,)), structure], axis=2)
+    if large:
+        # The substrate has the same refractive index as the lens, so both are drawn as one body: filled layers under
+        # the structure, one common contour
+        n_sub = round(SUBSTRATE_3D * resolution)
+        structure = np.concatenate([np.ones(structure.shape[:2] + (n_sub,)), structure], axis=2)
+    else:
+        # Field (whole simulation domain) and structure on the same grid: the structure is placed into the domain like
+        # build_eps did, with the substrate below it, and the PML is cut off from both
+        with h5py.File(path_solved, "r") as f:
+            field = f["field"][:]
+        domain = np.zeros(field.shape)
+        domain[x0:x0 + shape[0], y0:y0 + shape[1], z0:z0 + shape[2]] = structure
+        domain[..., :z0] = 1  # Substrate
+        crop = (slice(int(ConfigSim.dpml * resolution), -int(ConfigSim.dpml * resolution)),) * 3
+        structure, field = domain[crop], field[crop]
 
     # Same style as evaluate/new_evals/small_metalens.py: structure as contour, field as volume
     p = pv.Plotter(off_screen=True)
     p.add_mesh(pv.wrap(structure).contour(), cmap="binary")
-    p.add_volume(pv.wrap(100 * np.clip(field, 7.5e-3, 100)), cmap="RdBu")
+    if not large:  # The field is only saved for the small lens
+        p.add_volume(pv.wrap(100 * np.clip(field, 7.5e-3, 100)), cmap="RdBu", show_scalar_bar=False)
     p.camera_position = "yz"
     # p.add_axes()
     p.remove_scalar_bar()
