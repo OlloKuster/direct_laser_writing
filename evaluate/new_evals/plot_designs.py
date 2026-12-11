@@ -27,19 +27,26 @@ PLOT_FIELD = True  # Solves the EM problem of the final design (jaxwell) and plo
 PLOT_HEAT = True  # Solves the heat problems of the printed structure (tofea) and plots the temperatures
 LOAD = True  # Loads saved results of the solves (<file>_solved.h5) instead of solving again, if they exist
 three_d = True
+CROP_3D = None  # Half width [um] of the region around the lens centre shown in 3D (e.g. 10 for the large lens), None = all
 
 # path = sys.argv[1]
 path = "/scratch/local/okuster/data/dlw_metalens/plots_lp_robust_final/data_0_inf.h5"
 path_solved = path.replace(".h5", "_solved.h5")  # Results of the EM and heat solves
 with h5py.File(path, "r") as f:
-    grp = f["lens_3d"]
-    density = grp["rho_design"][:]  # Quadrant, the lens centre is at the end
-    written = grp["rho"][:]  # Writing pattern (after the initial projection), quadrant
-    final = (grp["eps_normal"][:] - ConfigSim.epsilon[0]) / (ConfigSim.epsilon[1] - ConfigSim.epsilon[0])  # Full domain
+    large = "lens_large" in f  # Large tidy3d lens (only the 3D plot), otherwise the small FDFD lens
+    if not large:
+        grp = f["lens_3d"]
+        density = grp["rho_design"][:]  # Quadrant, the lens centre is at the end
+        written = grp["rho"][:]  # Writing pattern (after the initial projection), quadrant
+        final = (grp["eps_normal"][:] - ConfigSim.epsilon[0]) / (ConfigSim.epsilon[1] - ConfigSim.epsilon[0])
 
-resolution = round(density.shape[2] / ConfigSim.rho_shape[2])
-dose = np.asarray(filter_loader("dose_conv", resolution, ConfigPrint.lp, calc_psf_GT(resolution))(written))
-buffer = int(ConfigSim.buffer_side * resolution)
+if large:
+    from problems.metalens_large.simulation.config_structure import ConfigSim as ConfigLarge
+    resolution = round(1 / ConfigLarge.dl)
+else:
+    resolution = round(density.shape[2] / ConfigSim.rho_shape[2])
+    dose = np.asarray(filter_loader("dose_conv", resolution, ConfigPrint.lp, calc_psf_GT(resolution))(written))
+    buffer = int(ConfigSim.buffer_side * resolution)
 
 
 def lens(quadrant):
@@ -53,14 +60,17 @@ def lens(quadrant):
     return np.concatenate([q, np.flip(q, axis=1)], axis=1)
 
 
-# The final design is saved for the whole simulation domain, its design region is cut out like build_eps placed it
-shape = lens(density).shape
-x0, y0 = (split_int(final.shape[i] - shape[i])[0] for i in range(2))
-z0 = int(np.ceil((ConfigSim.buffer_bottom + ConfigSim.dpml) * resolution))
-# final = np.where(lens(dose)>0.5, 1., 0.)
-final = final[x0:x0 + shape[0], y0:y0 + shape[1], z0:z0 + shape[2]]
+if not large:
+    # The final design is saved for the whole simulation domain, its design region is cut out like build_eps placed it
+    shape = lens(density).shape
+    x0, y0 = (split_int(final.shape[i] - shape[i])[0] for i in range(2))
+    z0 = int(np.ceil((ConfigSim.buffer_bottom + ConfigSim.dpml) * resolution))
+    # final = np.where(lens(dose)>0.5, 1., 0.)
+    final = final[x0:x0 + shape[0], y0:y0 + shape[1], z0:z0 + shape[2]]
 
-if not three_d:
+if not three_d and large:
+    print("The 2D plots are only implemented for the small lens")
+elif not three_d:
     for name, data in (("density", lens(density)), ("writing_pattern", np.round(lens(written))), ("dose", lens(dose)),
                        ("final_design", final)):
         # y-z slice through the lens centre. The scan lines run along x, so every x slice contains the written points.
@@ -170,14 +180,21 @@ if not three_d:
 if three_d:
     import pyvista as pv
 
-    # Final design (eps) and |E| (saved in path_solved by a run with PLOT_FIELD), both in the whole domain
+    # Writing pattern of the full (mirrored) lens. Large lens: the quadrant has the lens centre at index 0, small
+    # lens: at the end, behind the side buffer (lens() crops it like build_eps)
     with h5py.File(path, "r") as f:
-        eps = f["lens_3d"]["eps_normal"][:]
-        written = f["lens_3d"]["rho"][:]
+        if large:
+            written = f["lens_large"]["rho_written"][:]
+            written = np.concatenate([np.flip(written, axis=0), written], axis=0)
+            written = np.concatenate([np.flip(written, axis=1), written], axis=1)
+        else:
+            written = lens(f["lens_3d"]["rho"][:])
     # with h5py.File(path_solved, "r") as f:
     #     field = f["field"][:]
-    
-    written = lens(written)
+
+    if CROP_3D is not None:  # Only the region around the lens centre, the full large lens has ~10^8 voxels
+        c, w = written.shape[0] // 2, round(CROP_3D * resolution)
+        written = written[c - w:c + w, c - w:c + w]
     # Same style as evaluate/new_evals/small_metalens.py: structure as contour, field as volume
     p = pv.Plotter(off_screen=True)
     p.add_mesh(pv.wrap(written).contour(), cmap="binary")
