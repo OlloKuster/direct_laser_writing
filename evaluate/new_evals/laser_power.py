@@ -61,18 +61,24 @@ for i in inds_fs:
 
 print(em_loss_list_fs)
 
+path_final = "/scratch/local/okuster/data/dlw_metalens/plots_lp_robust_final/data_0_inf.h5"
+with h5py.File(path_final) as f:
+        grp = f["lens_3d"]
+        loss_final = grp["em_loss"][:]
+
 fig, ax1 = plt.subplots(1, 1, figsize=(16, 8))
 lns1 = ax1.plot(lps, em_loss_list_lp, '--o', color='black', label='Laser Power')
 ax1.set_xlabel(r"Relative laser power$\,$", fontsize=16)
 ax1.set_ylabel(r"Electromagnetic FoM", fontsize=16)
 ax1.set_xlim(lps[0], lps[-1])
+ax1.scatter(2, np.max(loss_final[:-15]), marker='x', color='red', label='Str. integral and robust')
 ax2 = ax1.twiny()
-lns2 = ax2.plot(feature_sizes, em_loss_list_fs, '--s', color='gray', label='Feature size')
-ax2.set_xlabel(r"Feature size ($\mathrm{\mu}$m)", fontsize=16)
+lns2 = ax2.plot(feature_sizes, em_loss_list_fs, '--s', color='gray', label='Min. feature size')
+ax2.set_xlabel(r"Min. feature size ($\mathrm{\mu}$m)", fontsize=16)
 ax2.set_xlim(min(feature_sizes), max(feature_sizes))
-ax1.legend(lns1 + lns2, [l.get_label() for l in lns1 + lns2])
+ax1.legend(lns1 + lns2, [l.get_label() for l in lns1 + lns2], loc='lower right', fontsize=14)
 plt.tight_layout()
-plt.savefig("laser_power/laser_power_comparison.png")
+plt.savefig("laser_power/laser_power_comparison.png", dpi=450)
 plt.close()
 
 print(np.max(em_loss_list_fs))

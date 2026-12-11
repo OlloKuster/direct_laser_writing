@@ -93,8 +93,10 @@ def run(resolution, betas, setting: dict, loss_hist, em_loss_hist, opt, max_eval
 
     rho_0_init_bin = np.array(np.ones_like(rho_0)*init_value) * mask
     rho_0_bin = printed(rho_0_init_bin, init_projection_0, filter_0, projection_0)
-    init_T_mat, init_T_void, _ = heat_simulation(rho_0_bin[len(rho_0_bin) // 2])
-
+    rho_start = printed(np.full(rho_0.shape, 1.) * mask, init_projection_0, filter_0, projection_0)
+    init_T_mat, _, _ = heat_simulation(rho_start[len(rho_start) // 2])
+    rho_start = printed(np.zeros(rho_0.shape) * mask, init_projection_0, filter_0, projection_0)
+    _, init_T_void, _ = heat_simulation(rho_start[len(rho_start) // 2])
 
     init_val_mat = (init_T_mat + 1e-3) / (1 + target_material)  # Small offset to avoid singularities
     init_val_void = (init_T_void + 1e-3) / (1 + target_void)

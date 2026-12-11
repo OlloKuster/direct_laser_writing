@@ -25,8 +25,8 @@ def setting_loader(system: str, setup: str):
                 "init_projection": "lattice_ssp_jax",  # Initial projection used for the "precompensated" structure.
                 "init_projection_values": 0.5,  # Threshold value for the inital projection.
 
-                "target_material": 0.1,
-                "target_void": -0.1,
+                "target_material": 0.0,
+                "target_void": 0.0,
 
                 "init_em": "em_only",  # Initial EM-objective function.
                 "init_heat": "heat_only"  # Initial heat_eval-objective function.
