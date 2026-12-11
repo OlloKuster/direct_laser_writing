@@ -28,6 +28,7 @@ PLOT_HEAT = True  # Solves the heat problems of the printed structure (tofea) an
 LOAD = True  # Loads saved results of the solves (<file>_solved.h5) instead of solving again, if they exist
 three_d = True
 CROP_3D = None  # Half width [um] of the region around the lens centre shown in 3D (e.g. 10 for the large lens), None = all
+SUBSTRATE_3D = 1.  # Thickness [um] of the substrate block under the lens in 3D, 0 = no substrate
 
 # path = sys.argv[1]
 path = "/scratch/local/okuster/data/dlw_metalens/plots_lp_robust_final/data_0_inf.h5"
@@ -206,6 +207,9 @@ if three_d:
     p = pv.Plotter(off_screen=True)
     p.add_mesh(pv.wrap(written).contour(), cmap="binary")
     # p.add_volume(pv.wrap(100 * np.clip(field, 7.5e-3, 100)), cmap="RdBu")
+    if SUBSTRATE_3D > 0:  # Substrate block under the plotted region, its top is the bottom of the lens (z = 0)
+        nx, ny = written.shape[:2]
+        p.add_mesh(pv.Box(bounds=(0, nx - 1, 0, ny - 1, -SUBSTRATE_3D * resolution, 0)), color="lightsteelblue")
     p.camera_position = "yz"
     # p.add_axes()
     p.camera.elevation = 20
