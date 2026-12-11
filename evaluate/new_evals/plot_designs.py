@@ -203,18 +203,21 @@ if three_d:
     if CROP_3D is not None:  # Only the region around the lens centre, the full large lens has ~10^8 voxels
         c, w = written.shape[0] // 2, round(CROP_3D * resolution)
         design, written = design[c - w:c + w, c - w:c + w], written[c - w:c + w, c - w:c + w]
+    structure = written  # or design
+
+    # The substrate has the same refractive index as the lens, so both are drawn as one body in one colour: filled
+    # layers under the structure, one common contour
+    n_sub = round(SUBSTRATE_3D * resolution)
+    structure = np.concatenate([np.ones(structure.shape[:2] + (n_sub,)), structure], axis=2)
+
     # Same style as evaluate/new_evals/small_metalens.py: structure as contour, field as volume
     p = pv.Plotter(off_screen=True)
-    p.add_mesh(pv.wrap(written).contour(), cmap="binary")
+    p.add_mesh(pv.wrap(structure).contour([0.5]), color="#E8C07D", smooth_shading=True, specular=0.4)
     # p.add_volume(pv.wrap(100 * np.clip(field, 7.5e-3, 100)), cmap="RdBu")
-    if SUBSTRATE_3D > 0:  # Substrate block under the plotted region, its top is the bottom of the lens (z = 0)
-        nx, ny = written.shape[:2]
-        p.add_mesh(pv.Box(bounds=(0, nx - 1, 0, ny - 1, -SUBSTRATE_3D * resolution, 0)), color="lightsteelblue")
     p.camera_position = "yz"
     # p.add_axes()
     p.camera.elevation = 20
     p.camera.azimuth = -135
-    p.remove_scalar_bar()
     p.camera.zoom(1.4)
     p.show(screenshot=path.replace(".h5", "_field_3d.png"))
     p.close()
