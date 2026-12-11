@@ -180,21 +180,28 @@ elif not three_d:
 if three_d:
     import pyvista as pv
 
-    # Writing pattern of the full (mirrored) lens. Large lens: the quadrant has the lens centre at index 0, small
-    # lens: at the end, behind the side buffer (lens() crops it like build_eps)
+    def mirror(quadrant):
+        """Full lens from a quadrant of the large lens, its lens centre is at index 0."""
+        q = np.concatenate([np.flip(quadrant, axis=0), quadrant], axis=0)
+        return np.concatenate([np.flip(q, axis=1), q], axis=1)
+
+
+    # Final design and writing pattern of the full (mirrored) lens, both on the design region. Small lens: the centre
+    # is at the end of the quadrant, behind the side buffer (lens() crops it like build_eps), its final design was cut
+    # out of eps_normal above
     with h5py.File(path, "r") as f:
         if large:
-            written = f["lens_large"]["rho_written"][:]
-            written = np.concatenate([np.flip(written, axis=0), written], axis=0)
-            written = np.concatenate([np.flip(written, axis=1), written], axis=1)
+            design = mirror(f["lens_large"]["rho_printed"][:])
+            written = mirror(f["lens_large"]["rho_written"][:])
         else:
+            design = final
             written = lens(f["lens_3d"]["rho"][:])
     # with h5py.File(path_solved, "r") as f:
     #     field = f["field"][:]
 
     if CROP_3D is not None:  # Only the region around the lens centre, the full large lens has ~10^8 voxels
         c, w = written.shape[0] // 2, round(CROP_3D * resolution)
-        written = written[c - w:c + w, c - w:c + w]
+        design, written = design[c - w:c + w, c - w:c + w], written[c - w:c + w, c - w:c + w]
     # Same style as evaluate/new_evals/small_metalens.py: structure as contour, field as volume
     p = pv.Plotter(off_screen=True)
     p.add_mesh(pv.wrap(written).contour(), cmap="binary")
